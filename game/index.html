@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Banner — Bellwatch Tactics</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root{
+    --ink:#f4ead2; --dim:#b9ab8c; --panel:#1d1a2e; --panel2:#262140;
+    --gold:#f2b64f; --teal:#57d6c2; --red:#ff7a6b; --line:#3d3560;
+  }
+  html,body{ height:100%; }
+  body{
+    font-family:"Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    background:radial-gradient(1200px 700px at 30% -10%, #2c2752 0%, #141126 55%, #0b0918 100%);
+    color:var(--ink); overflow:hidden; user-select:none;
+  }
+  #app{ width:1280px; height:720px; margin:0 auto; display:flex; flex-direction:column; }
+  header{
+    height:56px; flex:0 0 56px; display:flex; align-items:center; gap:14px; padding:0 16px;
+    background:linear-gradient(180deg, rgba(38,33,64,.95), rgba(24,20,44,.95));
+    border-bottom:1px solid var(--line);
+  }
+  .brand{ display:flex; align-items:center; gap:10px; min-width:0; }
+  .brand .lamp{ font-size:26px; filter:drop-shadow(0 0 8px rgba(242,182,79,.8)); }
+  .brand h1{ font-size:19px; letter-spacing:.14em; white-space:nowrap; }
+  .brand h1 span{ color:var(--gold); }
+  .brand small{ display:block; font-size:10px; letter-spacing:.3em; color:var(--dim); }
+  .stat{ text-align:center; padding:2px 12px; border-left:1px solid var(--line); }
+  .stat b{ display:block; font-size:17px; line-height:1.1; }
+  .stat i{ font-style:normal; font-size:9px; letter-spacing:.22em; color:var(--dim); }
+  #phasePill{
+    margin-left:auto; padding:7px 16px; border-radius:999px; font-weight:700; letter-spacing:.08em;
+    font-size:13px; background:linear-gradient(180deg,#ffd98a,#f2b64f); color:#3a2703;
+    box-shadow:0 0 18px rgba(242,182,79,.45);
+  }
+  #phasePill.enemy{ background:linear-gradient(180deg,#ff9a8a,#e0524a); color:#3d0a06; box-shadow:0 0 18px rgba(255,110,90,.45); }
+  button{
+    font:inherit; cursor:pointer; border:1px solid var(--line); color:var(--ink);
+    background:linear-gradient(180deg,var(--panel2),var(--panel)); border-radius:9px;
+    padding:8px 14px; font-size:13px; font-weight:600;
+  }
+  button:hover{ border-color:var(--gold); color:#fff; }
+  button:disabled{ opacity:.38; cursor:default; border-color:var(--line); color:var(--dim); }
+  #endTurnBtn{ background:linear-gradient(180deg,#3f8f7d,#2b6a5c); border-color:#57d6c2; color:#eafffa; }
+  main{ flex:1; display:flex; gap:12px; padding:12px 14px 8px; min-height:0; }
+  #boardWrap{ position:relative; flex:0 0 768px; }
+  canvas#board{
+    display:block; border-radius:14px; border:1px solid var(--line);
+    box-shadow:0 18px 50px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.04);
+    background:#191632; cursor:pointer;
+  }
+  #banner{
+    position:absolute; left:50%; top:44%; transform:translate(-50%,-50%) scale(.9);
+    padding:14px 42px; border-radius:14px; text-align:center; pointer-events:none; opacity:0;
+    background:rgba(16,13,34,.88); border:1px solid var(--gold);
+    font-size:34px; font-weight:800; letter-spacing:.12em; color:var(--gold);
+    transition:opacity .25s ease, transform .25s ease; z-index:5; white-space:nowrap;
+  }
+  #banner small{ display:block; font-size:13px; letter-spacing:.3em; color:var(--ink); margin-top:4px; font-weight:600;}
+  #banner.show{ opacity:1; transform:translate(-50%,-50%) scale(1); }
+  .overlay{
+    position:absolute; inset:0; border-radius:14px; z-index:6;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+    background:linear-gradient(180deg, rgba(12,10,28,.55), rgba(12,10,28,.88) 70%);
+    padding:30px 60px;
+  }
+  .overlay.hidden{ display:none; }
+  .overlay .kicker{ letter-spacing:.42em; font-size:12px; color:var(--teal); font-weight:700; }
+  .overlay h2{ font-size:56px; line-height:1.02; letter-spacing:.04em; margin:10px 0 4px;
+    text-shadow:0 4px 30px rgba(242,182,79,.35); }
+  .overlay h2 span{ color:var(--gold); }
+  .overlay p{ color:var(--ink); font-size:15px; line-height:1.55; max-width:560px; }
+  .overlay .row{ display:flex; gap:12px; margin-top:20px; }
+  .bigbtn{ font-size:17px; padding:13px 34px; border-radius:12px; }
+  .primary{ background:linear-gradient(180deg,#ffd98a,#eda83c); color:#3a2703; border-color:#ffe2a8; }
+  .primary:hover{ color:#201503; }
+  .howto{ display:grid; grid-template-columns:1fr 1fr; gap:8px 26px; text-align:left; margin-top:18px;
+    font-size:13.5px; line-height:1.45; max-width:640px; }
+  .howto b{ color:var(--gold); }
+  kbd{ background:#332c55; border:1px solid var(--line); border-bottom-width:2px; border-radius:5px;
+    padding:0 6px; font-family:inherit; font-size:12px; }
+  aside{ flex:1; display:flex; flex-direction:column; gap:9px; min-width:0; }
+  .card{ background:linear-gradient(180deg, rgba(38,33,64,.92), rgba(26,22,48,.92));
+    border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+  .card h3{ font-size:10.5px; letter-spacing:.26em; color:var(--dim); margin-bottom:7px; font-weight:700; }
+  #orderBar{ display:flex; flex-wrap:wrap; gap:5px; }
+  .chip{ display:flex; align-items:center; gap:5px; padding:3px 8px 3px 4px; border-radius:999px;
+    font-size:11.5px; font-weight:600; border:1px solid var(--line); background:rgba(0,0,0,.25); }
+  .chip .dot{ width:17px; height:17px; border-radius:50%; display:grid; place-items:center; font-size:10px; color:#141126; font-weight:800; }
+  .chip.done{ opacity:.34; } .chip.dead{ opacity:.22; text-decoration:line-through; }
+  .chip.now{ border-color:var(--gold); box-shadow:0 0 10px rgba(242,182,79,.5); }
+  #unitCard{ min-height:136px; }
+  #unitCard .head{ display:flex; align-items:center; gap:10px; }
+  #unitCard .face{ width:44px; height:44px; border-radius:12px; display:grid; place-items:center;
+    font-size:24px; border:1px solid var(--line); }
+  #unitCard .name{ font-size:17px; font-weight:800; }
+  #unitCard .cls{ font-size:11px; letter-spacing:.18em; color:var(--dim); }
+  .hpbar{ height:9px; border-radius:99px; background:#0d0b1e; border:1px solid var(--line); margin:8px 0 6px; overflow:hidden; }
+  .hpbar i{ display:block; height:100%; background:linear-gradient(90deg,#57d6c2,#9be15d); border-radius:99px; transition:width .3s; }
+  .hpbar.low i{ background:linear-gradient(90deg,#ff7a6b,#f2b64f); }
+  .gridstats{ display:grid; grid-template-columns:repeat(4,1fr); gap:4px; font-size:12px; color:var(--dim); }
+  .gridstats b{ color:var(--ink); font-size:14px; }
+  #unitCard .skill{ margin-top:7px; font-size:12.5px; color:var(--teal); line-height:1.4; }
+  #previewCard{ min-height:74px; border-color:#6b4d2a; }
+  #previewCard .vs{ font-size:15px; font-weight:700; line-height:1.5; }
+  #previewCard .sub{ font-size:12.5px; color:var(--dim); line-height:1.5; }
+  .legend{ display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; font-size:12px; color:var(--dim); }
+  .legend span b{ color:var(--ink); }
+  #logCard{ overflow:hidden; }
+  #log{ flex:1; overflow:hidden; font-size:12.5px; line-height:1.65; color:var(--dim); min-height:70px; }
+  #log div:first-child{ color:var(--ink); }
+  footer{ flex:0 0 30px; display:flex; align-items:center; gap:16px; padding:0 16px;
+    font-size:12px; color:var(--dim); border-top:1px solid var(--line); background:rgba(20,17,38,.8); }
+  footer b{ color:var(--ink); }
+  .actions{ display:flex; gap:8px; }
+  .actions button{ flex:1; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <div class="lamp">🏮</div>
+      <div><h1>LANTERN <span>BANNER</span></h1><small>BELLWATCH TACTICS</small></div>
+    </div>
+    <div class="stat"><b id="chapterStat">—</b><i>CHAPTER</i></div>
+    <div class="stat"><b id="turnStat">1</b><i>TURN</i></div>
+    <div class="stat"><b id="scoreStat">0</b><i>SCORE</i></div>
+    <div class="stat"><b id="foeStat">0</b><i>ASH SPRITES LEFT</i></div>
+    <div id="phasePill">YOUR PHASE</div>
+    <button id="endTurnBtn" title="End your phase (E)">End Turn ⏭</button>
+    <button id="soundBtn" title="Sound on/off (M)">♪</button>
+    <button id="helpBtn" title="How to play (H)">?</button>
+  </header>
+  <main>
+    <div id="boardWrap">
+      <canvas id="board" width="768" height="576"></canvas>
+      <div id="banner"></div>
+      <div class="overlay" id="titleOverlay">
+        <div class="kicker">THE BELLS HAVE GONE QUIET</div>
+        <h2>Lantern <span>Banner</span></h2>
+        <p>Ash sprites are snuffing the hill lanterns one by one. Lead five Bellwatch wardens across
+           three night maps — mind the forests, hills and rivers, and relight every road before dawn.</p>
+        <div class="howto">
+          <div><b>Select</b> a warden — blue tiles are where they can move, red tiles their attack reach.</div>
+          <div><b>Hover</b> a foe for the damage &amp; hit-chance preview, then click to strike.</div>
+          <div><b>Terrain matters:</b> forest &amp; hills blunt blows, rivers and walls block the way.</div>
+          <div><b>Keys:</b> <kbd>Arrows</kbd> cursor · <kbd>Enter</kbd> confirm · <kbd>Tab</kbd> next warden · <kbd>E</kbd> end turn</div>
+        </div>
+        <div class="row">
+          <button class="bigbtn primary" id="startBtn">▶&nbsp; Light the Banner</button>
+          <button class="bigbtn" id="howBtn">Meet the Wardens</button>
+        </div>
+      </div>
+      <div class="overlay hidden" id="endOverlay">
+        <div class="kicker" id="endKicker">DAWN BREAKS</div>
+        <h2 id="endTitle">The roads <span>glow again</span></h2>
+        <p id="endText"></p>
+        <div class="howto" id="endStats"></div>
+        <div class="row">
+          <button class="bigbtn primary" id="againBtn">↻&nbsp; Play Again</button>
+        </div>
+      </div>
+    </div>
+    <aside>
+      <div class="card"><h3>TURN ORDER</h3><div id="orderBar"></div></div>
+      <div class="card" id="unitCard"><h3>UNIT</h3><div id="unitBody">Select a warden on the grid.</div></div>
+      <div class="card" id="previewCard"><h3>STRIKE PREVIEW</h3><div id="previewBody" class="sub">Hover an enemy inside a selected warden's red reach to see damage, hit chance and any counterattack.</div></div>
+      <div class="actions">
+        <button id="waitBtn" disabled>Wait (W)</button>
+        <button id="undoBtn" disabled>Undo Move (U)</button>
+      </div>
+      <div class="card"><h3>TERRAIN</h3><div class="legend">
+        <span>🌲 <b>Forest</b> move 2 · −2 dmg taken · harder to hit</span>
+        <span>⛰ <b>Hill</b> move 2 · −2 dmg taken · +hit from above</span>
+        <span>🌊 <b>River</b> impassable</span>
+        <span>🧱 <b>Wall</b> impassable · blocks nothing else</span>
+        <span>🏮 <b>Shrine</b> heal 6 at phase start</span>
+        <span>✦ <b>Flank</b> ally opposite foe: +15 hit</span>
+      </div></div>
+      <div class="card" id="logCard"><h3>BATTLE LOG</h3><div id="log"></div></div>
+    </aside>
+  </main>
+  <footer>
+    <span><b>Click</b> select / move / attack</span>
+    <span><kbd>Tab</kbd> next ready warden</span>
+    <span><kbd>E</kbd> end turn</span>
+    <span><kbd>Esc</kbd> cancel</span>
+    <span><kbd>M</kbd> sound</span>
+    <span style="margin-left:auto" id="objective">Objective: rout every ash sprite.</span>
+  </footer>
+</div>
+<script>
+'use strict';
+/* Lantern Banner — Bellwatch Tactics.
+   A complete original turn-based tactics game: 12x9 grid, terrain, five warden
+   classes, an enemy AI phase, three chapters, score and star rating.
+   No network, no assets: canvas art + synthesized WebAudio only. */
+const COLS = 12, ROWS = 9, TILE = 64;
+const cv = document.getElementById('board'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let rngState = (parseInt(params.get('seed') || '7', 10) >>> 0) || 7;
+function rnd(){ rngState = (rngState * 1664525 + 1013904223) >>> 0; return rngState / 4294967296; }
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const manhattan = (a,b) => Math.abs(a.x-b.x) + Math.abs(a.y-b.y);
+const key = (x,y) => x + ',' + y;
+const inBounds = (x,y) => x>=0 && y>=0 && x<COLS && y<ROWS;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------------- terrain & classes ---------------- */
+const TERRAIN = {
+  '.': { name:'Meadow',  cost:1,        cover:0, evade:0  },
+  'F': { name:'Forest',  cost:2,        cover:2, evade:20 },
+  'H': { name:'Hill',    cost:2,        cover:2, evade:10 },
+  '~': { name:'River',   cost:Infinity, cover:0, evade:0  },
+  '#': { name:'Wall',    cost:Infinity, cover:0, evade:0  },
+  'S': { name:'Lantern shrine', cost:1, cover:1, evade:5 },
+};
+const CLASSES = {
+  warden: { label:'Bell Warden', glyph:'⚜', color:'#f2b64f', hp:30, move:4, min:1, max:1, dmg:11,
+            skill:'Aegis Bell — takes 2 less damage from every blow.' },
+  archer: { label:'Longbow', glyph:'🏹', color:'#7fd66b', hp:20, move:4, min:2, max:3, dmg:9,
+            skill:'Farshot — strikes from 2–3 tiles; +10 hit from a hill.' },
+  mage:   { label:'Ember Mage', glyph:'🔥', color:'#ff8a5c', hp:18, move:3, min:1, max:2, dmg:12,
+            skill:'Cinder Burst — splash deals half damage to foes beside the target.' },
+  mender: { label:'Dawn Mender', glyph:'✚', color:'#57d6c2', hp:21, move:4, min:1, max:2, dmg:5,
+            skill:'Kindle — click a wounded ally in reach to heal 12 instead of attacking.' },
+  scout:  { label:'Mist Scout', glyph:'✦', color:'#9db8ff', hp:22, move:6, min:1, max:1, dmg:8,
+            skill:'Slipstream — 30% chance to crit for +6; crosses forest for 1.' },
+  imp:    { label:'Ash Imp', glyph:'👺', color:'#c86bff', hp:16, move:4, min:1, max:1, dmg:8,
+            skill:'A cackling sprite of cold ash.' },
+  spitter:{ label:'Cinder Spitter', glyph:'🦎', color:'#ff7a6b', hp:15, move:3, min:2, max:2, dmg:9,
+            skill:'Lobs cinders from exactly 2 tiles away.' },
+  brute:  { label:'Soot Brute', glyph:'👹', color:'#e0524a', hp:36, move:3, min:1, max:1, dmg:13,
+            skill:'A hulking mass of soot and spite.' },
+  wraith: { label:'Gloam Wraith', glyph:'👻', color:'#b8c4ff', hp:20, move:5, min:1, max:2, dmg:10,
+            skill:'Drifts over the field, striking from 1–2 tiles.' },
+  moth:   { label:'Dusk Moth', glyph:'🦋', color:'#d8a7ff', hp:14, move:5, min:1, max:1, dmg:7,
+            skill:'Fast, fragile, and hungry for lamplight.' },
+};
+const WARDENS = [
+  { cls:'warden', name:'Bram' }, { cls:'archer', name:'Sella' },
+  { cls:'mage', name:'Odric' }, { cls:'mender', name:'Maelis' },
+  { cls:'scout', name:'Perrin' },
+];
+const CHAPTERS = [
+  { title:'Chapter I — Ember Ford', objective:'Rout the ash sprites at the ford.',
+    map:[
+      '....FF......',
+      '.F......H...',
+      '....~~......',
+      '..F.~~..F...',
+      '....~~...#..',
+      '.H..~~......',
+      '....~~..F...',
+      '..F.....H...',
+      '.....S......',
+    ],
+    party:[[0,3],[0,5],[1,4],[0,4],[1,6]],
+    foes:[['imp',9,2],['imp',10,5],['spitter',11,3],['moth',8,6],['imp',10,7]] },
+  { title:'Chapter II — The Sunken Orchard', objective:'Clear the orchard; the brute guards the shrine.',
+    map:[
+      '.FF....FF...',
+      '.F..##...F..',
+      '....##......',
+      '..F....~~.F.',
+      '....S..~~...',
+      '.F.....~~.H.',
+      '...##.......',
+      '.H.##..F....',
+      '....FF......',
+    ],
+    party:[[0,4],[0,2],[1,4],[0,6],[1,7]],
+    foes:[['imp',9,1],['spitter',11,4],['brute',7,4],['moth',10,7],['imp',8,8],['wraith',11,0]] },
+  { title:'Chapter III — Bellhill at Dusk', objective:'Hold Bellhill: rout the gloam host before dark.',
+    map:[
+      '...F..##..F.',
+      '.H....##....',
+      '....FF......',
+      '..~~....H...',
+      '..~~.S......',
+      '..~~....FF..',
+      '....##......',
+      '.F..##..H...',
+      '.....F......',
+    ],
+    party:[[0,3],[0,5],[1,4],[0,4],[1,6]],
+    foes:[['wraith',10,1],['brute',9,4],['spitter',11,6],['imp',8,2],['imp',8,7],
+          ['moth',11,3],['wraith',10,8],['spitter',11,0]] },
+];
+
+/* ---------------- state ---------------- */
+let G = null;
+function freshGame(){
+  return { screen:'title', chapter:0, turn:1, score:0, phase:'player', busy:false,
+           units:[], selected:null, hover:null, cursor:{x:0,y:4},
+           reachable:new Map(), targets:[], log:[], stats:{kills:0, falls:0, heals:0, turns:0},
+           undo:null, muted:false, over:false };
+}
+let nextId = 1;
+function makeUnit(side, cls, name, x, y, carryHp){
+  const c = CLASSES[cls];
+  const bonus = side === 'foe' ? G.chapter * 2 : 0;      // foes harden each chapter
+  const max = c.hp + bonus;
+  return { id: nextId++, side, cls, name, x, y, px:x, py:y,
+           hp: carryHp != null ? clamp(carryHp, 1, max) : max, max,
+           move:c.move, min:c.min, maxR:c.max, dmg:c.dmg + (side==='foe' ? G.chapter : 0),
+           acted:false, moved:false, alive:true, flash:0, bob:rnd()*6.28 };
+}
+function loadChapter(idx, carry){
+  G.chapter = idx; G.turn = 1; G.phase = 'player'; G.selected = null; G.undo = null; G.over = false;
+  const ch = CHAPTERS[idx];
+  G.units = [];
+  ch.party.forEach((p,i) => {
+    const w = WARDENS[i];
+    const hp = carry && carry[w.name] != null ? carry[w.name] + 10 : null;  // rest between chapters
+    G.units.push(makeUnit('party', w.cls, w.name, p[0], p[1], hp));
+  });
+  ch.foes.forEach(f => G.units.push(makeUnit('foe', f[0], CLASSES[f[0]].label, f[1], f[2])));
+  G.cursor = { x: ch.party[0][0], y: ch.party[0][1] };
+  $('objective').textContent = 'Objective: ' + ch.objective;
+  logLine(ch.title + ' — ' + ch.objective);
+  syncHud();
+}
+const terrainAt = (x,y) => TERRAIN[CHAPTERS[G.chapter].map[y][x]];
+const unitAt = (x,y) => G.units.find(u => u.alive && u.x===x && u.y===y) || null;
+const foesAlive = () => G.units.filter(u => u.alive && u.side==='foe');
+const partyAlive = () => G.units.filter(u => u.alive && u.side==='party');
+
+/* ---------------- sound (synthesized, no assets) ---------------- */
+let AC = null;
+function tone(freq, dur, type, vol, slideTo){
+  if (G && G.muted) return;
+  try{
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(vol || 0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur);
+  }catch(e){ /* audio is a garnish, never a blocker */ }
+}
+const sfx = {
+  select(){ tone(660, .07, 'triangle', .06); },
+  move(){ tone(320, .12, 'sine', .05, 420); },
+  hit(){ tone(180, .16, 'sawtooth', .10, 70); },
+  crit(){ tone(880, .2, 'square', .07, 1400); },
+  miss(){ tone(500, .14, 'sine', .05, 240); },
+  heal(){ tone(523, .25, 'sine', .08); setTimeout(()=>tone(784,.3,'sine',.08), 110); },
+  fall(){ tone(300, .45, 'triangle', .10, 60); },
+  bell(){ [523,659,784].forEach((f,i)=>setTimeout(()=>tone(f,.5,'sine',.09), i*140)); },
+  turn(){ tone(440, .12, 'triangle', .07); },
+};
+
+/* ---------------- movement & targeting rules ---------------- */
+function moveCost(u, x, y){
+  const t = terrainAt(x,y);
+  if (t.cost === Infinity) return Infinity;
+  if (u.cls === 'scout' && CHAPTERS[G.chapter].map[y][x] === 'F') return 1;
+  return t.cost;
+}
+/* Dijkstra flood: every tile the unit can end on, with its cheapest path. */
+function reachableTiles(u){
+  const dist = new Map([[key(u.x,u.y), 0]]), prev = new Map(), open = [[0,u.x,u.y]];
+  while (open.length){
+    open.sort((a,b)=>a[0]-b[0]);
+    const [d,x,y] = open.shift();
+    if (d > dist.get(key(x,y))) continue;
+    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+dx, ny=y+dy;
+      if (!inBounds(nx,ny)) continue;
+      const occ = unitAt(nx,ny);
+      if (occ && occ.side !== u.side) continue;              // foes block the road
+      const c = moveCost(u,nx,ny);
+      if (c === Infinity) continue;
+      const nd = d + c;
+      if (nd <= u.move && nd < (dist.get(key(nx,ny)) ?? Infinity)){
+        dist.set(key(nx,ny), nd); prev.set(key(nx,ny), key(x,y)); open.push([nd,nx,ny]);
+      }
+    }
+  }
+  const out = new Map();
+  for (const [k,d] of dist){
+    const [x,y] = k.split(',').map(Number);
+    if (unitAt(x,y) && unitAt(x,y) !== u) continue;           // cannot end on a friend
+    const path = []; let cur = k;
+    while (cur){ const [px,py] = cur.split(',').map(Number); path.unshift({x:px,y:py}); cur = prev.get(cur); }
+    out.set(k, { x, y, cost:d, path });
+  }
+  return out;
+}
+function targetsFrom(u, x, y){
+  return G.units.filter(v => v.alive && v.side !== u.side &&
+    manhattan({x,y}, v) >= u.min && manhattan({x,y}, v) <= u.maxR);
+}
+function healTargetsFrom(u, x, y){
+  if (u.cls !== 'mender') return [];
+  return G.units.filter(v => v.alive && v.side === u.side && v.hp < v.max &&
+    manhattan({x,y}, v) <= 2);
+}
+function flanked(atk, def){
+  const dx = Math.sign(def.x - atk.x), dy = Math.sign(def.y - atk.y);
+  if (!dx && !dy) return false;
+  const beyond = unitAt(def.x + dx, def.y + dy);
+  return !!(beyond && beyond.side === atk.side);
+}
+/* The one place strike maths lives, so preview and resolution always agree. */
+function strikePreview(atk, def, fromX, fromY){
+  const fx = fromX != null ? fromX : atk.x, fy = fromY != null ? fromY : atk.y;
+  const ground = terrainAt(def.x, def.y), perch = terrainAt(fx, fy);
+  let hit = 90 - ground.evade;
+  if (CHAPTERS[G.chapter].map[fy][fx] === 'H') hit += atk.cls === 'archer' ? 20 : 10;
+  if (flanked({x:fx,y:fy,side:atk.side}, def)) hit += 15;
+  hit = clamp(hit, 35, 100);
+  let dmg = Math.max(1, atk.dmg - ground.cover - (def.cls === 'warden' ? 2 : 0));
+  const dist = manhattan({x:fx,y:fy}, def);
+  const counter = def.alive && dist >= def.min && dist <= def.maxR
+    ? { dmg: Math.max(1, Math.round((def.dmg - terrainAt(fx,fy).cover) * 0.7)),
+        hit: clamp(85 - perch.evade, 35, 100) }
+    : null;
+  return { hit, dmg, counter, splash: atk.cls === 'mage' ? Math.ceil(dmg/2) : 0,
+           crit: atk.cls === 'scout' ? 30 : 0 };
+}
+
+/* ---------------- effects ---------------- */
+const floaters = [], sparks = [];
+function floatText(x, y, text, color){
+  floaters.push({ x:(x+.5)*TILE, y:y*TILE+8, text, color, life:1 });
+}
+function burst(x, y, color, n){
+  for (let i=0;i<(n||14);i++){
+    const a = rnd()*6.28, s = 30 + rnd()*90;
+    sparks.push({ x:(x+.5)*TILE, y:(y+.5)*TILE, vx:Math.cos(a)*s, vy:Math.sin(a)*s-40,
+                  life:.5+rnd()*.5, color });
+  }
+}
+
+/* ---------------- combat resolution ---------------- */
+async function animateMove(u, path){
+  for (const step of path.slice(1)){
+    const sx=u.px, sy=u.py, t0=performance.now();
+    await new Promise(res => {
+      const tick = now => {
+        const t = clamp((now-t0)/130, 0, 1);
+        u.px = sx + (step.x-sx)*t; u.py = sy + (step.y-sy)*t;
+        if (t < 1) requestAnimationFrame(tick); else res();
+      };
+      requestAnimationFrame(tick);
+    });
+    u.x = step.x; u.y = step.y;
+  }
+  u.px = u.x; u.py = u.y;
+}
+function hurt(def, dmg, label){
+  def.hp -= dmg; def.flash = 1;
+  floatText(def.x, def.y, (label||'') + '-' + dmg, '#ffd98a');
+  burst(def.x, def.y, CLASSES[def.cls].color, 12);
+  if (def.hp <= 0 && def.alive){
+    def.alive = false; def.hp = 0; sfx.fall();
+    burst(def.x, def.y, '#f2b64f', 26);
+    floatText(def.x, def.y, 'ROUTED!', '#f2b64f');
+    if (def.side === 'foe'){ G.stats.kills++; G.score += 100 + G.chapter*25; }
+    else { G.stats.falls++; logLine(def.name + ' has fallen! The banner dips…'); }
+  }
+}
+async function resolveStrike(atk, def){
+  const p = strikePreview(atk, def);
+  atk.lunge = { x:def.x, y:def.y, t:1 };
+  await sleep(180);
+  if (rnd()*100 < p.hit){
+    let dmg = p.dmg, label = '';
+    if (p.crit && rnd()*100 < p.crit){ dmg += 6; label = 'CRIT '; sfx.crit(); } else sfx.hit();
+    hurt(def, dmg, label);
+    logLine(atk.name + ' hits ' + def.name + ' for ' + dmg + (label ? ' (critical!)' : '') + '.');
+    if (p.splash){
+      for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+        const v = unitAt(def.x+dx, def.y+dy);
+        if (v && v.side !== atk.side && v.alive) hurt(v, p.splash, 'splash ');
+      }
+    }
+  } else {
+    sfx.miss(); floatText(def.x, def.y, 'MISS', '#b9ab8c');
+    logLine(atk.name + ' swings at ' + def.name + ' — and misses!');
+  }
+  await sleep(320);
+  if (def.alive && p.counter && atk.alive){
+    if (rnd()*100 < p.counter.hit){
+      sfx.hit(); hurt(atk, p.counter.dmg, 'counter ');
+      logLine(def.name + ' counters ' + atk.name + ' for ' + p.counter.dmg + '.');
+    } else { floatText(atk.x, atk.y, 'MISS', '#b9ab8c'); logLine(def.name + "'s counter whiffs past."); }
+    await sleep(320);
+  }
+  atk.acted = true; atk.moved = true;
+  syncHud(); checkChapterEnd();
+}
+async function resolveHeal(mender, ally){
+  const amount = Math.min(12, ally.max - ally.hp);
+  ally.hp += amount; G.stats.heals++; G.score += 15; sfx.heal();
+  floatText(ally.x, ally.y, '+' + amount, '#57d6c2');
+  burst(ally.x, ally.y, '#57d6c2', 16);
+  logLine(mender.name + ' kindles ' + ally.name + ' back to ' + ally.hp + ' HP.');
+  mender.acted = true; mender.moved = true;
+  await sleep(340); syncHud();
+}
+
+/* ---------------- enemy AI ---------------- */
+/* Every sprite weighs each tile it can reach against each warden it could hit
+   from there: expected damage, a kill bonus, a taste for finishing the weak,
+   minus how exposed the tile leaves it. Archers keep their distance by rule
+   of range; the rest advance on the nearest lantern when nothing is in reach. */
+function aiPlan(u){
+  const reach = reachableTiles(u);
+  let best = null;
+  for (const tile of reach.values()){
+    const exposure = partyAlive().filter(w =>
+      manhattan(tile, w) <= w.move + w.maxR).length;
+    const coverBonus = terrainAt(tile.x, tile.y).cover * 1.5;
+    for (const w of targetsFrom(u, tile.x, tile.y)){
+      const p = strikePreview(u, w, tile.x, tile.y);
+      let score = p.dmg * p.hit / 100;
+      if (p.dmg >= w.hp) score += 14;                        // finish them
+      score += (1 - w.hp / w.max) * 5;                       // prefer the wounded
+      if (w.cls === 'mender') score += 3;                    // silence the healer
+      if (p.counter) score -= p.counter.dmg * p.counter.hit / 100 * 0.8;
+      score += coverBonus - exposure * 1.2 - tile.cost * 0.15;
+      if (u.min >= 2) score += Math.min(3, manhattan(tile, w)) * 0.4;  // keep range
+      if (!best || score > best.score) best = { score, tile, target:w };
+    }
+  }
+  if (best) return best;
+  let advance = null;
+  for (const tile of reach.values()){
+    const nearest = Math.min(...partyAlive().map(w => manhattan(tile, w)));
+    const score = -nearest * 3 + terrainAt(tile.x, tile.y).cover - tile.cost * 0.1;
+    if (!advance || score > advance.score) advance = { score, tile, target:null };
+  }
+  return advance;
+}
+async function enemyPhase(){
+  G.phase = 'enemy'; G.selected = null; G.reachable = new Map(); G.targets = [];
+  showBanner('ASH SPRITE PHASE', 'HOLD THE LANTERNS');
+  sfx.turn(); syncHud();
+  await sleep(750);
+  for (const u of foesAlive()){
+    if (G.over) return;
+    const plan = aiPlan(u);
+    if (!plan) continue;
+    G.cursor = { x:u.x, y:u.y }; syncHud();
+    if (plan.tile.x !== u.x || plan.tile.y !== u.y){
+      sfx.move(); await animateMove(u, plan.tile.path);
+    }
+    u.moved = true;
+    if (plan.target && plan.target.alive) await resolveStrike(u, plan.target);
+    else { u.acted = true; await sleep(140); }
+    syncHud();
+    if (checkChapterEnd()) return;
+  }
+  startPlayerPhase();
+}
+function startPlayerPhase(){
+  G.phase = 'player'; G.turn++; G.stats.turns++;
+  for (const u of G.units){
+    u.acted = false; u.moved = false;
+    if (u.alive && u.side === 'party' && CHAPTERS[G.chapter].map[u.y][u.x] === 'S' && u.hp < u.max){
+      u.hp = Math.min(u.max, u.hp + 6);
+      floatText(u.x, u.y, 'shrine +6', '#f2b64f'); sfx.heal();
+    }
+  }
+  showBanner('YOUR PHASE', 'TURN ' + G.turn);
+  sfx.turn(); logLine('— Turn ' + G.turn + ': the wardens move. —');
+  syncHud();
+}
+function endPlayerPhase(){
+  if (G.busy || G.phase !== 'player' || G.over || G.screen !== 'battle') return;
+  G.busy = true;
+  enemyPhase().then(() => { G.busy = false; syncHud(); });
+}
+function checkChapterEnd(){
+  if (G.over) return true;
+  if (!partyAlive().length){ gameOver(false); return true; }
+  if (!foesAlive().length){
+    G.over = true;
+    const speedBonus = Math.max(0, 300 - G.turn * 25);
+    G.score += 250 + speedBonus;
+    sfx.bell();
+    if (G.chapter >= CHAPTERS.length - 1){ gameOver(true); return true; }
+    showBanner('CHAPTER CLEAR!', '+' + (250 + speedBonus) + ' — THE ROAD GLOWS');
+    logLine('Chapter clear! Bonus ' + (250 + speedBonus) + '. The wardens rest (+10 HP).');
+    const carry = {};
+    for (const u of partyAlive()) carry[u.name] = u.hp;
+    setTimeout(() => { loadChapter(G.chapter + 1, carry);
+      showBanner(CHAPTERS[G.chapter].title.toUpperCase(), 'YOUR PHASE'); }, 1600);
+    syncHud();
+    return true;
+  }
+  return false;
+}
+function gameOver(won){
+  G.over = true; G.screen = 'end';
+  if (won) G.score += partyAlive().length * 150;
+  const stars = !won ? 0 : G.stats.falls === 0 ? 3 : G.stats.falls === 1 ? 2 : 1;
+  $('endKicker').textContent = won ? 'DAWN BREAKS OVER BELLHILL' : 'THE LAST LANTERN GUTTERS';
+  $('endTitle').innerHTML = won ? 'The roads <span>glow again</span>' : 'Darkness <span>keeps the hill</span>';
+  $('endText').textContent = won
+    ? 'Every shrine relit, every sprite scattered to grey dust. The bells ring the wardens home — ' +
+      '★'.repeat(stars) + '☆'.repeat(3-stars) + ' for the Bellwatch.'
+    : 'The ash settles over the quiet bells. But a lantern can always be lit again, warden.';
+  $('endStats').innerHTML =
+    '<div>Final score<br><b>' + G.score + '</b></div>' +
+    '<div>Sprites routed<br><b>' + G.stats.kills + '</b></div>' +
+    '<div>Wardens standing<br><b>' + partyAlive().length + ' / 5</b></div>' +
+    '<div>Heals kindled<br><b>' + G.stats.heals + '</b></div>';
+  setTimeout(() => $('endOverlay').classList.remove('hidden'), won ? 900 : 600);
+  syncHud();
+}
+
+/* ---------------- rendering ---------------- */
+function tileBase(x, y, t){
+  const ch = CHAPTERS[G.chapter].map[y][x];
+  const px = x*TILE, py = y*TILE;
+  const palettes = {
+    '.': ['#2e4a3a','#2a4436'], 'F': ['#1f3d2c','#1c3828'], 'H': ['#5a4a33','#53452f'],
+    '~': ['#1d3f63','#1a3959'], '#': ['#3a3654','#353150'], 'S': ['#4a3d2a','#443825'],
+  };
+  const [a,b] = palettes[ch];
+  ctx.fillStyle = (x+y)%2 ? a : b;
+  ctx.fillRect(px, py, TILE, TILE);
+  ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = 1;
+  ctx.strokeRect(px+.5, py+.5, TILE-1, TILE-1);
+  const cx = px+TILE/2, cy = py+TILE/2;
+  if (ch === 'F'){
+    for (const [ox,oy,s] of [[-14,4,1],[12,8,.8],[0,-8,1.15]]){
+      ctx.fillStyle = '#5a3d24'; ctx.fillRect(cx+ox-2, cy+oy+8*s, 4, 8*s);
+      ctx.fillStyle = '#2f7a4a';
+      ctx.beginPath(); ctx.moveTo(cx+ox, cy+oy-16*s);
+      ctx.lineTo(cx+ox-11*s, cy+oy+10*s); ctx.lineTo(cx+ox+11*s, cy+oy+10*s);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,220,150,.25)';
+      ctx.beginPath(); ctx.moveTo(cx+ox, cy+oy-16*s);
+      ctx.lineTo(cx+ox-4*s, cy+oy+2*s); ctx.lineTo(cx+ox+2*s, cy+oy+2*s);
+      ctx.closePath(); ctx.fill();
+    }
+  } else if (ch === 'H'){
+    ctx.fillStyle = '#7a6544';
+    ctx.beginPath(); ctx.moveTo(px+8, py+TILE-12); ctx.lineTo(cx, py+14);
+    ctx.lineTo(px+TILE-8, py+TILE-12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e8ddc4';
+    ctx.beginPath(); ctx.moveTo(cx-9, py+26); ctx.lineTo(cx, py+14);
+    ctx.lineTo(cx+9, py+26); ctx.lineTo(cx+3, py+23); ctx.lineTo(cx-3, py+27);
+    ctx.closePath(); ctx.fill();
+  } else if (ch === '~'){
+    ctx.strokeStyle = 'rgba(140,200,255,.55)'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    for (let i=0;i<3;i++){
+      const wy = py + 16 + i*16, wob = Math.sin(t/700 + x + i*2) * 3;
+      ctx.beginPath();
+      ctx.moveTo(px+8, wy+wob); ctx.quadraticCurveTo(px+22, wy-5+wob, px+34, wy+wob);
+      ctx.quadraticCurveTo(px+46, wy+5+wob, px+56, wy+wob); ctx.stroke();
+    }
+  } else if (ch === '#'){
+    ctx.fillStyle = '#4a4568'; ctx.fillRect(px+5, py+8, TILE-10, TILE-14);
+    ctx.fillStyle = '#5a5480'; ctx.fillRect(px+5, py+8, TILE-10, 9);
+    ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 1.4;
+    for (const yy of [py+26, py+40]){ ctx.beginPath(); ctx.moveTo(px+5,yy); ctx.lineTo(px+TILE-5,yy); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(cx,py+17); ctx.lineTo(cx,py+26);
+    ctx.moveTo(px+20,py+26); ctx.lineTo(px+20,py+40);
+    ctx.moveTo(px+TILE-20,py+40); ctx.lineTo(px+TILE-20,py+TILE-6); ctx.stroke();
+  } else if (ch === 'S'){
+    const glow = ctx.createRadialGradient(cx,cy,2,cx,cy,34);
+    glow.addColorStop(0,'rgba(255,205,110,.75)'); glow.addColorStop(1,'rgba(255,205,110,0)');
+    ctx.fillStyle = glow; ctx.fillRect(px,py,TILE,TILE);
+    ctx.fillStyle = '#6b4d2a'; ctx.fillRect(cx-2, cy-4, 4, 20);
+    ctx.fillStyle = '#f2b64f';
+    ctx.beginPath(); ctx.roundRect(cx-9, cy-20, 18, 18, 4); ctx.fill();
+    ctx.fillStyle = '#fff3cf'; ctx.beginPath(); ctx.roundRect(cx-5, cy-16, 10, 10, 3); ctx.fill();
+    ctx.fillStyle = '#3a2703'; ctx.fillRect(cx-11, cy-24, 22, 4);
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,.05)';
+    ctx.beginPath(); ctx.ellipse(cx-12, cy+14, 9, 3, 0, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx+14, cy-12, 7, 2.4, 0, 0, 6.29); ctx.fill();
+  }
+}
+function drawUnit(u, t){
+  const c = CLASSES[u.cls];
+  let px = (u.px+.5)*TILE, py = (u.py+.5)*TILE + Math.sin(t/480 + u.bob)*1.6;
+  if (u.lunge){
+    u.lunge.t -= 0.09;
+    const k = Math.sin(clamp(u.lunge.t,0,1) * Math.PI) * 0.34;
+    px += (u.lunge.x - u.x) * TILE * k; py += (u.lunge.y - u.y) * TILE * k;
+    if (u.lunge.t <= 0) u.lunge = null;
+  }
+  ctx.fillStyle = 'rgba(0,0,0,.4)';
+  ctx.beginPath(); ctx.ellipse(px, py+22, 17, 5, 0, 0, 6.29); ctx.fill();
+  const ready = u.side==='party' && !u.acted && G.phase==='player' && G.screen==='battle';
+  if (ready){
+    ctx.strokeStyle = 'rgba(242,182,79,' + (0.55 + Math.sin(t/300)*0.3) + ')';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.ellipse(px, py+22, 19, 6.5, 0, 0, 6.29); ctx.stroke();
+  }
+  const grad = ctx.createRadialGradient(px-7, py-12, 4, px, py, 25);
+  grad.addColorStop(0, '#ffffff'); grad.addColorStop(.25, c.color); grad.addColorStop(1, '#241f42');
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(px, py, 21, 0, 6.29); ctx.fill();
+  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = u.side==='party' ? '#ffe2a8' : '#3d0a2e';
+  ctx.stroke();
+  if (u.flash > 0){ ctx.fillStyle = 'rgba(255,255,255,' + (u.flash*.75) + ')';
+    ctx.beginPath(); ctx.arc(px, py, 21, 0, 6.29); ctx.fill(); u.flash -= .06; }
+  ctx.font = '21px "Segoe UI Emoji", "DejaVu Sans", sans-serif';
+  ctx.fillStyle = '#1b1633';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(c.glyph, px, py+1);
+  if (u.acted && u.side==='party'){ ctx.fillStyle = 'rgba(10,8,24,.45)';
+    ctx.beginPath(); ctx.arc(px, py, 21, 0, 6.29); ctx.fill(); }
+  /* name + hp */
+  ctx.font = '700 10.5px "Segoe UI", sans-serif';
+  ctx.fillStyle = 'rgba(8,6,20,.72)';
+  const label = u.name, w = ctx.measureText(label).width + 10;
+  ctx.beginPath(); ctx.roundRect(px-w/2, py-38, w, 14, 7); ctx.fill();
+  ctx.fillStyle = u.side==='party' ? '#ffe9bd' : '#ffc9c2';
+  ctx.fillText(label, px, py-30.5);
+  ctx.fillStyle = 'rgba(8,6,20,.8)';
+  ctx.beginPath(); ctx.roundRect(px-19, py+24, 38, 6.5, 3); ctx.fill();
+  ctx.fillStyle = u.hp/u.max > .35 ? '#7fe08a' : '#ff7a6b';
+  ctx.beginPath(); ctx.roundRect(px-18, py+25, 36*clamp(u.hp/u.max,0,1), 4.5, 2); ctx.fill();
+  ctx.font = '700 9.5px "Segoe UI", sans-serif'; ctx.fillStyle = '#fff';
+  ctx.fillText(u.hp + '', px, py+27.5);
+}
+function render(t){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  if (!G) { requestAnimationFrame(render); return; }
+  for (let y=0;y<ROWS;y++) for (let x=0;x<COLS;x++) tileBase(x,y,t);
+  /* move + attack overlays */
+  if (G.selected && G.phase==='player'){
+    for (const tile of G.reachable.values()){
+      ctx.fillStyle = 'rgba(87,160,255,.34)';
+      ctx.fillRect(tile.x*TILE+2, tile.y*TILE+2, TILE-4, TILE-4);
+      ctx.strokeStyle = 'rgba(150,200,255,.8)'; ctx.lineWidth = 1.4;
+      ctx.strokeRect(tile.x*TILE+2.5, tile.y*TILE+2.5, TILE-5, TILE-5);
+    }
+    const reachTiles = new Set();
+    for (const tile of G.reachable.values())
+      for (let dx=-G.selected.maxR; dx<=G.selected.maxR; dx++)
+        for (let dy=-G.selected.maxR; dy<=G.selected.maxR; dy++){
+          const d = Math.abs(dx)+Math.abs(dy), x=tile.x+dx, y=tile.y+dy;
+          if (d>=G.selected.min && d<=G.selected.maxR && inBounds(x,y)) reachTiles.add(key(x,y));
+        }
+    for (const k of reachTiles){
+      const [x,y] = k.split(',').map(Number);
+      if (G.reachable.has(k)) continue;
+      ctx.fillStyle = 'rgba(255,90,80,.20)';
+      ctx.fillRect(x*TILE+2, y*TILE+2, TILE-4, TILE-4);
+    }
+    for (const v of G.targets){
+      ctx.strokeStyle = '#ff5a50'; ctx.lineWidth = 3;
+      ctx.strokeRect(v.x*TILE+3, v.y*TILE+3, TILE-6, TILE-6);
+      ctx.fillStyle = 'rgba(255,90,80,.28)';
+      ctx.fillRect(v.x*TILE+3, v.y*TILE+3, TILE-6, TILE-6);
+    }
+    for (const v of healTargetsFrom(G.selected, G.selected.x, G.selected.y)){
+      ctx.strokeStyle = '#57d6c2'; ctx.lineWidth = 3;
+      ctx.strokeRect(v.x*TILE+3, v.y*TILE+3, TILE-6, TILE-6);
+    }
+    const s = G.selected;
+    ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = 3;
+    ctx.strokeRect(s.x*TILE+2, s.y*TILE+2, TILE-4, TILE-4);
+  }
+  if (G.hover && G.screen==='battle'){
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+    ctx.strokeRect(G.hover.x*TILE+1.5, G.hover.y*TILE+1.5, TILE-3, TILE-3);
+  }
+  if (G.screen==='battle'){
+    ctx.strokeStyle = 'rgba(87,214,194,.9)'; ctx.lineWidth = 2; ctx.setLineDash([6,4]);
+    ctx.strokeRect(G.cursor.x*TILE+5, G.cursor.y*TILE+5, TILE-10, TILE-10);
+    ctx.setLineDash([]);
+  }
+  const sorted = [...G.units].filter(u=>u.alive).sort((a,b)=>a.py-b.py);
+  for (const u of sorted) drawUnit(u, t);
+  /* particles + floaters */
+  for (let i=sparks.length-1;i>=0;i--){
+    const s = sparks[i]; s.life -= .016; s.x += s.vx*.016; s.y += s.vy*.016; s.vy += 160*.016;
+    if (s.life<=0){ sparks.splice(i,1); continue; }
+    ctx.globalAlpha = clamp(s.life*1.6,0,1); ctx.fillStyle = s.color;
+    ctx.beginPath(); ctx.arc(s.x, s.y, 3, 0, 6.29); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'center';
+  for (let i=floaters.length-1;i>=0;i--){
+    const f = floaters[i]; f.life -= .014; f.y -= .75;
+    if (f.life<=0){ floaters.splice(i,1); continue; }
+    ctx.globalAlpha = clamp(f.life*1.5,0,1);
+    ctx.font = '800 19px "Segoe UI", sans-serif';
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,6,20,.85)';
+    ctx.strokeText(f.text, f.x, f.y); ctx.fillStyle = f.color;
+    ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+  /* vignette */
+  const vg = ctx.createRadialGradient(384,288,300,384,288,560);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(5,4,16,.42)');
+  ctx.fillStyle = vg; ctx.fillRect(0,0,cv.width,cv.height);
+  requestAnimationFrame(render);
+}
+
+/* ---------------- HUD ---------------- */
+function logLine(msg){
+  G.log.unshift(msg); G.log = G.log.slice(0, 7);
+  $('log').innerHTML = G.log.map(m => '<div>' + m + '</div>').join('');
+}
+let bannerTimer = null;
+function showBanner(main, sub){
+  const b = $('banner');
+  b.innerHTML = main + (sub ? '<small>' + sub + '</small>' : '');
+  b.classList.add('show');
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => b.classList.remove('show'), 1250);
+}
+function syncHud(){
+  $('chapterStat').textContent = ['I','II','III'][G.chapter] || '—';
+  $('turnStat').textContent = G.turn;
+  $('scoreStat').textContent = G.score;
+  $('foeStat').textContent = foesAlive().length;
+  const pill = $('phasePill');
+  pill.textContent = G.screen==='title' ? 'BELLWATCH' :
+    G.phase==='player' ? 'YOUR PHASE' : 'ASH SPRITE PHASE';
+  pill.classList.toggle('enemy', G.phase==='enemy');
+  $('endTurnBtn').disabled = !(G.screen==='battle' && G.phase==='player' && !G.busy && !G.over);
+  $('waitBtn').disabled = !(G.selected && !G.selected.acted && G.phase==='player' && !G.busy);
+  $('undoBtn').disabled = !G.undo || G.busy;
+  /* turn order: wardens first (ready ones lit), then sprites */
+  const order = [...G.units].sort((a,b) =>
+    (a.side===b.side ? a.id-b.id : a.side==='party' ? -1 : 1));
+  $('orderBar').innerHTML = order.map(u => {
+    const c = CLASSES[u.cls];
+    const cls = 'chip' + (!u.alive ? ' dead' : u.acted ? ' done' : '') +
+      ((G.selected===u || (G.phase==='enemy' && G.cursor.x===u.x && G.cursor.y===u.y)) ? ' now' : '');
+    return '<span class="' + cls + '"><span class="dot" style="background:' + c.color + '">' +
+      c.glyph + '</span>' + u.name.split(' ')[0] + ' ' + u.hp + '</span>';
+  }).join('');
+  const focus = G.selected || (G.hover && unitAt(G.hover.x, G.hover.y));
+  if (focus){
+    const c = CLASSES[focus.cls];
+    $('unitBody').innerHTML =
+      '<div class="head"><div class="face" style="background:' + c.color + '33">' + c.glyph + '</div>' +
+      '<div><div class="name">' + focus.name + '</div><div class="cls">' +
+      c.label.toUpperCase() + ' · ' + (focus.side==='party' ? 'WARDEN' : 'ASH SPRITE') +
+      ' · ' + terrainAt(focus.x,focus.y).name.toUpperCase() + '</div></div></div>' +
+      '<div class="hpbar' + (focus.hp/focus.max<=.35 ? ' low' : '') + '"><i style="width:' +
+      (100*focus.hp/focus.max) + '%"></i></div>' +
+      '<div class="gridstats"><span>HP <b>' + focus.hp + '/' + focus.max + '</b></span>' +
+      '<span>MOVE <b>' + focus.move + '</b></span>' +
+      '<span>RANGE <b>' + (focus.min===focus.maxR ? focus.min : focus.min+'–'+focus.maxR) + '</b></span>' +
+      '<span>DMG <b>' + focus.dmg + '</b></span></div>' +
+      '<div class="skill">' + c.skill + '</div>';
+  }
+}
+function showPreview(atk, def){
+  const p = strikePreview(atk, def);
+  const kill = p.dmg >= def.hp;
+  $('previewBody').innerHTML =
+    '<div class="vs">' + atk.name + ' → ' + def.name + ': <span style="color:#ffd98a">' +
+    p.dmg + ' dmg</span> · ' + p.hit + '% hit' + (kill ? ' · <span style="color:#ff7a6b">LETHAL</span>' : '') + '</div>' +
+    '<div class="sub">' +
+    (p.splash ? 'Cinder splash ' + p.splash + ' to adjacent sprites. ' : '') +
+    (p.crit ? p.crit + '% crit for +6. ' : '') +
+    (p.counter ? 'Counter: ' + p.counter.dmg + ' dmg at ' + p.counter.hit + '% if ' + def.name + ' survives.'
+               : def.name + ' cannot counter from this range.') +
+    ' Click to strike.</div>';
+}
+function clearPreview(){
+  $('previewBody').innerHTML = 'Hover an enemy inside a selected warden\'s red reach to see damage, hit chance and any counterattack.';
+}
+
+/* ---------------- player input ---------------- */
+function selectUnit(u){
+  G.selected = u;
+  G.reachable = u.moved ? new Map([[key(u.x,u.y), {x:u.x,y:u.y,cost:0,path:[{x:u.x,y:u.y}]}]])
+                        : reachableTiles(u);
+  G.targets = targetsFrom(u, u.x, u.y);
+  G.cursor = { x:u.x, y:u.y };
+  sfx.select(); syncHud();
+}
+function deselect(){ G.selected = null; G.reachable = new Map(); G.targets = []; clearPreview(); syncHud(); }
+async function clickTile(x, y){
+  if (G.screen !== 'battle' || G.phase !== 'player' || G.busy || G.over) return;
+  G.cursor = { x, y };
+  const clicked = unitAt(x, y);
+  const sel = G.selected;
+  if (sel && !sel.acted){
+    if (clicked && clicked.side === 'foe' && G.targets.includes(clicked)){
+      G.busy = true; const atk = sel; deselect();
+      await resolveStrike(atk, clicked);
+      G.busy = false; afterAction(); return;
+    }
+    if (clicked && clicked.side === 'party' &&
+        healTargetsFrom(sel, sel.x, sel.y).includes(clicked)){
+      G.busy = true; const m = sel; deselect();
+      await resolveHeal(m, clicked);
+      G.busy = false; afterAction(); return;
+    }
+    const tile = G.reachable.get(key(x,y));
+    if (tile && (x !== sel.x || y !== sel.y) && !sel.moved){
+      G.busy = true;
+      G.undo = { unit: sel, x: sel.x, y: sel.y };
+      sfx.move(); await animateMove(sel, tile.path);
+      sel.moved = true; G.busy = false;
+      selectUnit(sel);
+      logLine(sel.name + ' moves to the ' + terrainAt(x,y).name.toLowerCase() + '.');
+      return;
+    }
+  }
+  if (clicked && clicked.side === 'party' && !clicked.acted){ selectUnit(clicked); return; }
+  if (clicked){ G.selected = null; G.reachable = new Map(); G.targets = [];
+    G.hover = { x, y }; syncHud(); return; }
+  deselect();
+}
+function afterAction(){
+  G.undo = null;
+  if (checkChapterEnd()){ syncHud(); return; }
+  const ready = partyAlive().filter(u => !u.acted);
+  if (!ready.length){ logLine('All wardens have acted — the sprites stir…'); endPlayerPhase(); }
+  else { selectUnit(ready[0]); }
+  syncHud();
+}
+function waitSelected(){
+  if (!G.selected || G.busy) return;
+  G.selected.acted = true; G.selected.moved = true;
+  logLine(G.selected.name + ' holds position, lantern high.');
+  deselect(); afterAction();
+}
+function undoMove(){
+  if (!G.undo || G.busy) return;
+  const { unit, x, y } = G.undo;
+  unit.x = x; unit.y = y; unit.px = x; unit.py = y; unit.moved = false;
+  G.undo = null; selectUnit(unit);
+  logLine(unit.name + ' steps back. No harm done.');
+}
+function nextReady(){
+  const ready = partyAlive().filter(u => !u.acted);
+  if (!ready.length) return;
+  const i = G.selected ? ready.indexOf(G.selected) : -1;
+  selectUnit(ready[(i+1) % ready.length]);
+}
+function tileFromEvent(e){
+  const r = cv.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) * COLS / r.width);
+  const y = Math.floor((e.clientY - r.top) * ROWS / r.height);
+  return inBounds(x,y) ? { x, y } : null;
+}
+cv.addEventListener('click', e => { const t = tileFromEvent(e); if (t) clickTile(t.x, t.y); });
+cv.addEventListener('mousemove', e => {
+  const t = tileFromEvent(e);
+  G.hover = t;
+  if (t && G.selected && !G.selected.acted){
+    const v = unitAt(t.x, t.y);
+    if (v && v.side === 'foe' && G.targets.includes(v)) showPreview(G.selected, v);
+    else if (v && v.side === 'party' && healTargetsFrom(G.selected, G.selected.x, G.selected.y).includes(v))
+      $('previewBody').innerHTML = '<div class="vs">' + G.selected.name + ' → ' + v.name +
+        ': <span style="color:#57d6c2">heal ' + Math.min(12, v.max-v.hp) + ' HP</span></div>' +
+        '<div class="sub">Click to kindle ' + v.name + ' back into the fight.</div>';
+    else clearPreview();
+  }
+  syncHud();
+});
+cv.addEventListener('mouseleave', () => { G.hover = null; });
+document.addEventListener('keydown', e => {
+  if (G.screen === 'title' && (e.key === 'Enter' || e.key === ' ')){ startGame(); return; }
+  if (G.screen !== 'battle') return;
+  const k = e.key;
+  if (k.startsWith('Arrow')){
+    e.preventDefault();
+    const d = { ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1] }[k];
+    G.cursor = { x: clamp(G.cursor.x+d[0],0,COLS-1), y: clamp(G.cursor.y+d[1],0,ROWS-1) };
+    G.hover = { ...G.cursor };
+    const v = unitAt(G.cursor.x, G.cursor.y);
+    if (G.selected && v && v.side==='foe' && G.targets.includes(v)) showPreview(G.selected, v);
+    syncHud();
+  }
+  else if (k === 'Enter' || k === ' '){ e.preventDefault(); clickTile(G.cursor.x, G.cursor.y); }
+  else if (k === 'Tab'){ e.preventDefault(); nextReady(); }
+  else if (k === 'e' || k === 'E') endPlayerPhase();
+  else if (k === 'w' || k === 'W') waitSelected();
+  else if (k === 'u' || k === 'U') undoMove();
+  else if (k === 'Escape') deselect();
+  else if (k === 'm' || k === 'M') toggleSound();
+  else if (k === 'h' || k === 'H') showTitle(true);
+});
+function toggleSound(){
+  G.muted = !G.muted;
+  $('soundBtn').textContent = G.muted ? '✕♪' : '♪';
+}
+$('endTurnBtn').addEventListener('click', endPlayerPhase);
+$('waitBtn').addEventListener('click', waitSelected);
+$('undoBtn').addEventListener('click', undoMove);
+$('soundBtn').addEventListener('click', toggleSound);
+$('helpBtn').addEventListener('click', () => showTitle(true));
+$('startBtn').addEventListener('click', startGame);
+$('howBtn').addEventListener('click', () => {
+  logLine('Bram ⚜ tanks · Sella 🏹 shoots 2–3 · Odric 🔥 splashes · Maelis ✚ heals · Perrin ✦ crits.');
+  showBanner('THE FIVE WARDENS', '⚜ BRAM · 🏹 SELLA · 🔥 ODRIC · ✚ MAELIS · ✦ PERRIN');
+});
+$('againBtn').addEventListener('click', () => {
+  $('endOverlay').classList.add('hidden');
+  const muted = G.muted; G = freshGame(); G.muted = muted;
+  loadChapter(0); startGame();
+});
+function showTitle(asHelp){
+  if (asHelp && G.screen === 'battle'){
+    showBanner('HOW TO PLAY', 'CLICK WARDEN → BLUE TILE → RED FOE · E ENDS TURN');
+    return;
+  }
+  $('titleOverlay').classList.remove('hidden');
+}
+function startGame(){
+  $('titleOverlay').classList.add('hidden');
+  $('endOverlay').classList.add('hidden');
+  G.screen = 'battle';
+  showBanner(CHAPTERS[G.chapter].title.toUpperCase(), 'YOUR PHASE — ROUT THE SPRITES');
+  sfx.bell();
+  const first = partyAlive().find(u => !u.acted);
+  if (first) selectUnit(first);
+  syncHud();
+}
+
+/* ---------------- boot + deterministic screenshot poses ---------------- */
+G = freshGame();
+loadChapter(0);
+const shot = params.get('shot');
+if (shot === 'title'){
+  /* title overlay over the live ford */
+} else if (shot === 'cover' || shot === 'play'){
+  $('titleOverlay').classList.add('hidden'); G.screen = 'battle';
+  /* mid-battle tableau: wardens advanced, Sella lining up a shot */
+  const pos = { Bram:[6,3], Sella:[6,5], Odric:[3,4], Maelis:[3,6], Perrin:[7,6] };
+  for (const u of partyAlive()){ const p = pos[u.name]; u.x=u.px=p[0]; u.y=u.py=p[1]; }
+  const foePos = [[8,3],[10,5],[10,3],[9,5],[9,7]];
+  foesAlive().forEach((u,i)=>{ u.x=u.px=foePos[i][0]; u.y=u.py=foePos[i][1]; });
+  const bram = partyAlive()[0]; bram.hp = 23;
+  const sella = partyAlive()[1];
+  selectUnit(sella);
+  G.hover = { x:9, y:5 };
+  const target = unitAt(9,5) || foesAlive()[0];
+  if (target && G.targets.includes(target)) showPreview(sella, target);
+  logLine('Sella draws on the moth across the ford.');
+  logLine('Bram holds the ford, shield to the ash.');
+  syncHud();
+} else if (shot === 'enemy'){
+  $('titleOverlay').classList.add('hidden'); G.screen = 'battle'; G.phase = 'enemy';
+  G.turn = 3; G.score = 340;
+  const pos = { Bram:[8,4], Sella:[6,6], Odric:[3,4], Maelis:[3,6], Perrin:[7,6] };
+  for (const u of partyAlive()){ const p = pos[u.name]; u.x=u.px=p[0]; u.y=u.py=p[1]; u.acted = true; }
+  partyAlive()[0].hp = 17; partyAlive()[4].hp = 13;
+  const foePos = [[7,3],[8,5],[10,3],[7,7],[9,7]];
+  foesAlive().forEach((u,i)=>{ u.x=u.px=foePos[i][0]; u.y=u.py=foePos[i][1]; });
+  G.cursor = { x:7, y:3 }; G.hover = { x:7, y:3 };
+  showBanner('ASH SPRITE PHASE', 'HOLD THE LANTERNS');
+  logLine('The imp lunges at Bram — counter for 6!');
+  logLine('Perrin is wounded; Maelis, ready a kindling.');
+  syncHud();
+} else if (shot === 'win' || shot === 'end'){
+  $('titleOverlay').classList.add('hidden');
+  G.chapter = 2; loadChapter(2); G.screen = 'battle'; G.turn = 6;
+  G.score = 1625; G.stats = { kills:19, falls:0, heals:6, turns:14 };
+  for (const u of foesAlive()){ u.alive = false; u.hp = 0; }
+  gameOver(true);
+  $('endOverlay').classList.remove('hidden');
+  syncHud();
+}
+syncHud();
+requestAnimationFrame(render);
+/* headless playtest hooks (harmless in normal play) */
+window.__game = { get state(){ return G; }, clickTile, selectUnit, endPlayerPhase,
+                  reachableTiles, strikePreview, targetsFrom, aiPlan };
+</script>
+</body>
+</html>
